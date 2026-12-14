@@ -1,8 +1,14 @@
-# RFK MD Pairing Code site
+# RFK MD Pairing Code site (Render version)
 
-1. Put your song as `public/audio/aeroplane.mp3`.
-2. Deploy to Render (New > Blueprint, or Web Service with `npm install` and `npm start`), Koyeb (Node, same commands) or Termux (`pkg install nodejs git`, then `npm install && npm start`, open http://localhost:3000).
-3. Open the site, tap Begin, enter your WhatsApp number with country code, and type the 8-digit code in WhatsApp (Linked devices > Link with phone number).
-4. Copy the `RFKMD~...` session ID into the bot's `SESSION_ID` variable (config.env or host dashboard).
+## Deploy on Render
+1. Put the files in a private GitHub repo, at the repo root (`package.json` and `server.js` must be at the top level, not inside a folder).
+2. Render → New → **Web Service** (not Static Site) → connect the repo.
+3. Runtime: Node. Build command: `npm install --omit=dev`. Start command: `npm start`. Plan: Free.
+4. Deploy. Open `https://YOUR-URL/health`; it should show `{"ok":true}`.
+5. Open the main URL, tap Begin, enter your WhatsApp number with country code, and type the code in WhatsApp (Linked devices → Link with phone number).
+6. Copy the `RFKMD~...` ID into the bot's `SESSION_ID` variable.
 
-Notes: keep the site private, since anyone who finishes pairing on it gets a session for that number. The server keeps nothing after a pairing finishes.
+## Notes
+- Put your song at `public/audio/aeroplane.mp3`. Without it the page still works, just silent.
+- Free Render services sleep after inactivity; the first load may take about a minute.
+- Anyone who completes pairing on a public URL gets a session for that number. Keep the URL private.

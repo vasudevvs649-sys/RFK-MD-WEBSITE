@@ -1,6 +1,7 @@
 // RFK MD pairing site: asks WhatsApp for an 8-digit code, then returns an RFKMD~ session ID for the bot.
 import http from "node:http";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
@@ -11,9 +12,10 @@ const makeWASocket = B.makeWASocket || B.default;
 const { useMultiFileAuthState, makeCacheableSignalKeyStore, fetchLatestBaileysVersion, Browsers, DisconnectReason } = B;
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
-const TMP = path.join(ROOT, "tmp");
+// Render's disk is temporary, so login files go to the system temp folder, not the project folder.
+const TMP = path.join(os.tmpdir(), "rfk-pairing");
 const PUBLIC = path.join(ROOT, "public");
-const PORT = process.env.PORT || 3000;
+const PORT = Number(process.env.PORT) || 3000;
 const TTL = 4 * 60 * 1000;
 const log = pino({ level: "silent" });
 const jobs = new Map();
@@ -30,7 +32,7 @@ function fail(job, message) {
   cleanup(job);
 }
 
-// One WhatsApp link attempt. Reconnects by itself after the pairing restart WhatsApp asks for.
+// One WhatsApp link attempt. Reconnects by itself after the restart WhatsApp asks for during pairing.
 async function connect(job, phone, first) {
   if (job.done) return;
   const { state, saveCreds } = await useMultiFileAuthState(job.dir);
@@ -75,7 +77,7 @@ async function readBody(req) {
 }
 
 async function apiPair(req, res) {
-  const ip = req.socket.remoteAddress || "unknown";
+  const ip = req.headers["x-forwarded-for"]?.split(",")[0].trim() || req.socket.remoteAddress || "unknown";
   const body = await readBody(req).catch(() => null);
   const phone = String(body?.phone || "").replace(/\D/g, "");
   if (!/^\d{8,15}$/.test(phone)) return json(res, 400, { error: "Enter your number with country code, digits only. Example: 919876543210" });
@@ -101,12 +103,13 @@ function apiStatus(res, url) {
 }
 
 // Remove old requests so no session or login files stay on the server.
-setInterval(() => {
+const sweeper = setInterval(() => {
   for (const [id, job] of jobs) {
     if (!job.done && Date.now() - job.t > TTL) fail(job, "Timed out. Try again.");
     if (job.done && Date.now() - job.t > TTL * 2) jobs.delete(id);
   }
-}, 30000).unref();
+}, 30000);
+sweeper.unref();
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://localhost");
@@ -127,4 +130,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 fs.mkdirSync(TMP, { recursive: true });
-server.listen(PORT, () => console.log(`Pairing site on port ${PORT}`));
+server.listen(PORT, "0.0.0.0", () => console.log(`Pairing site running on port ${PORT}`));
+
+// Render sends SIGTERM when it restarts the service. Close cleanly.
+process.on("SIGTERM", () => { server.close(() => process.exit(0)); });

@@ -2,6 +2,10 @@ services:
   - type: web
     name: rfk-session-code
     runtime: node
-    buildCommand: npm install
-    startCommand: npm start
     plan: free
+    buildCommand: npm install --omit=dev
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: 22
